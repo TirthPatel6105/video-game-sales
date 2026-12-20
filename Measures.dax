@@ -1,0 +1,111 @@
+Catalogue Rows = COALESCE(COUNTROWS(Games), 0)
+
+Reported Rows = COALESCE(COUNT(Games[sales_m]), 0)
+
+Sales Coverage = DIVIDE([Reported Rows], [Catalogue Rows])
+
+Sales M = SUM(Games[sales_m])
+
+Mean M = AVERAGE(Games[sales_m])
+
+Median M = MEDIAN(Games[sales_m])
+
+Million Rows = CALCULATE([Reported Rows], KEEPFILTERS(Games[sales_m] >= 1))
+
+Million Rate = DIVIDE([Million Rows], [Reported Rows])
+
+Paired Rows =
+COALESCE(
+    COUNTROWS(FILTER(Games, NOT ISBLANK(Games[sales_m]) && NOT ISBLANK(Games[critic_score]))),
+    0
+)
+
+Score Coverage = DIVIDE([Paired Rows], [Reported Rows])
+
+Paired Mean Score =
+AVERAGEX(
+    FILTER(Games, NOT ISBLANK(Games[sales_m]) && NOT ISBLANK(Games[critic_score])),
+    Games[critic_score]
+)
+
+Paired Median M =
+MEDIANX(
+    FILTER(Games, NOT ISBLANK(Games[sales_m]) && NOT ISBLANK(Games[critic_score])),
+    Games[sales_m]
+)
+
+North America M = SUM(Games[na_m])
+
+Japan M = SUM(Games[jp_m])
+
+PAL M = SUM(Games[pal_m])
+
+Other M = SUM(Games[other_m])
+
+Region Sum M = [North America M] + [Japan M] + [PAL M] + [Other M]
+
+Region Gap M = [Sales M] - [Region Sum M]
+
+Complete Regions =
+COALESCE(COUNTROWS(FILTER(Games,
+    NOT ISBLANK(Games[na_m]) && NOT ISBLANK(Games[jp_m]) &&
+    NOT ISBLANK(Games[pal_m]) && NOT ISBLANK(Games[other_m])
+)), 0)
+
+NA Mix = DIVIDE([North America M], CALCULATE([North America M], ALLSELECTED(Games[genre])))
+
+Japan Mix = DIVIDE([Japan M], CALCULATE([Japan M], ALLSELECTED(Games[genre])))
+
+PAL Mix = DIVIDE([PAL M], CALCULATE([PAL M], ALLSELECTED(Games[genre])))
+
+Other Mix = DIVIDE([Other M], CALCULATE([Other M], ALLSELECTED(Games[genre])))
+
+NA Rows = COALESCE(COUNT(Games[na_m]), 0)
+
+Japan Rows = COALESCE(COUNT(Games[jp_m]), 0)
+
+Flagged Rows = CALCULATE([Reported Rows], KEEPFILTERS(Games[sales_key_count] > 1))
+
+Pearson r =
+VAR MatchedRows =
+    FILTER(Games, NOT ISBLANK(Games[sales_m]) && NOT ISBLANK(Games[critic_score]))
+VAR AvgX = AVERAGEX(MatchedRows, Games[critic_score])
+VAR AvgY = AVERAGEX(MatchedRows, Games[sales_m])
+VAR CrossSum = SUMX(MatchedRows, (CONVERT(Games[critic_score], DOUBLE)-AvgX)*(CONVERT(Games[sales_m], DOUBLE)-AvgY))
+VAR SumXX = SUMX(MatchedRows, (CONVERT(Games[critic_score], DOUBLE)-AvgX)^2)
+VAR SumYY = SUMX(MatchedRows, (CONVERT(Games[sales_m], DOUBLE)-AvgY)^2)
+RETURN IF(COUNTROWS(MatchedRows) >= 2, DIVIDE(CrossSum, SQRT(SumXX*SumYY)))
+
+Coverage Note =
+IF([Reported Rows] = 0, "No sales figures in this selection",
+    FORMAT([Reported Rows], "#,0") & " of " & FORMAT([Catalogue Rows], "#,0") &
+    " rows have sales figures")
+
+Selected Sales Share = DIVIDE([Sales M], CALCULATE([Sales M], ALLSELECTED(Games[genre])))
+
+Publisher Rank =
+IF(NOT ISBLANK([Sales M]),
+    RANKX(ALLSELECTED(Games[publisher]), [Sales M], , DESC, DENSE))
+
+Band Median M = IF([Paired Rows] > 0, [Paired Median M])
+
+Band Count = IF([Paired Rows] > 0, [Paired Rows])
+
+Plot Units = IF(NOT ISBLANK([Paired Mean Score]), [Sales M])
+
+Title Label = SELECTEDVALUE(Games[title])
+
+Platform Label = SELECTEDVALUE(Games[platform])
+
+Overview Note =
+IF([Reported Rows] = 0, "No sales reported for this selection.",
+    [Coverage Note] & "    /    " & FORMAT([Million Rows],"#,0") & " reached 1M units.    /    M = million units.")
+
+Regions Note =
+IF([Reported Rows] = 0, "No sales reported for this selection.",
+    "Regional coverage varies.    /    North America   " & FORMAT([NA Rows],"#,0") & " rows     /     Japan   " & FORMAT([Japan Rows],"#,0") & " rows     /     PAL is the source region label.")
+
+Scores Note =
+SWITCH(TRUE(), [Paired Rows] = 0, "No records with both sales and scores.",
+    [Paired Rows] < 30, "Small sample. Interpret correlations with caution.",
+    "Each point represents a scored sales record.    /    Points can overlap.    /    Correlation does not establish causation.")

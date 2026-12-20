@@ -1,0 +1,15 @@
+data/
+*.sqlite*
+*.pbix
+*.csv
+*.xlsx
+*.log
+.env
+__pycache__/
+.pbi/
+.DS_Store
+Thumbs.db
+
+**/.pbi/
+*.abf
+*.pbix
