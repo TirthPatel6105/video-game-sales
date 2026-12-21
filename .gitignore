@@ -1,15 +1,18 @@
+# Local data, caches and private files
 data/
-*.sqlite*
-*.pbix
 *.csv
+*.sqlite*
 *.xlsx
 *.log
 .env
 __pycache__/
 .pbi/
+*.abf
 .DS_Store
 Thumbs.db
 
-**/.pbi/
-*.abf
+# Only the finished report belongs in this private repository
 *.pbix
+!/dashboard/GameSales-Portfolio.pbix
+*.pbit
+*.zip
